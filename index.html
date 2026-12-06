@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1F3A">
+  <title>AttendHub — Organization Attendance</title>
+  <link rel="icon" type="image/png" href="assets/logos/webicon.png">
+  <link rel="apple-touch-icon" href="assets/logos/webicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="AttendHub home">
+      <img class="brand-icon" src="assets/logos/webicon.png" alt="">
+      <span><strong>Attend</strong>Hub</span>
+    </a>
+    <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a class="active" href="#home">Home</a>
+      <a href="#organizations">Organizations</a>
+      <a href="#register">Register</a>
+      <a href="#attendance">Track Attendance</a>
+      <a href="#about">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="home" class="hero">
+      <div class="hero-overlay"></div>
+      <div class="hero-content">
+        <p class="eyebrow">Campus organization platform</p>
+        <h1>Welcome to <span>AttendHub</span></h1>
+        <p class="hero-subtitle">Your centralized platform for organization registration and event attendance.</p>
+        <div class="hero-actions">
+          <button class="primary-button" data-scroll="organizations">Explore Organizations <span aria-hidden="true">→</span></button>
+          <button class="secondary-button hero-secondary-button" data-scroll="attendance">Track Attendance</button>
+        </div>
+      </div>
+      <div class="hero-stat"><strong>2</strong><span>Organizations</span></div>
+    </section>
+
+    <section id="organizations" class="section organizations-section">
+      <div class="section-heading">
+        <p class="eyebrow dark">Choose your community</p>
+        <h2>Organizations</h2>
+        <p>Select an organization to continue.</p>
+      </div>
+      <div class="organization-grid">
+        <article class="organization-card" data-org="scholar-circle">
+          <div class="org-logo-wrap"><img src="assets/logos/scholars.png" alt="Scholars' Circle logo"></div>
+          <span class="org-label">Scholarship organization</span>
+          <h3>Scholars' Circle</h3>
+          <p>A community for scholars committed to academic excellence, service, and leadership.</p>
+          <button class="card-button" data-action="register" data-org="scholar-circle">Register with Scholars' Circle</button>
+        </article>
+        <article class="organization-card" data-org="confickers">
+          <div class="org-logo-wrap"><img src="assets/logos/confickers.png" alt="Confickers logo"></div>
+          <span class="org-label">Campus organization</span>
+          <h3>Confickers</h3>
+          <p>Grow your skills, collaborate with peers, and participate in organization activities.</p>
+          <button class="card-button" data-action="register" data-org="confickers">Register with Confickers</button>
+        </article>
+      </div>
+    </section>
+
+    <section id="register" class="section form-section">
+      <div class="form-layout">
+        <aside class="form-intro">
+          <p class="eyebrow dark">Membership registration</p>
+          <h2>Join your organization</h2>
+          <p>Complete the fields below. You will receive a permanent QR pass after your registration is confirmed.</p>
+          <div class="selected-org">
+            <span>Registering with</span>
+            <strong id="selectedOrgName">Scholars' Circle</strong>
+          </div>
+        </aside>
+        <form id="registrationForm" class="registration-form">
+          <input type="hidden" name="organization" value="scholar-circle">
+          <div class="field-group">
+            <label for="organizationSelect">Organization</label>
+            <select id="organizationSelect" name="organizationSelect">
+              <option value="scholar-circle">Scholars' Circle</option>
+              <option value="confickers">Confickers</option>
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="field-group"><label for="firstName">First Name</label><input id="firstName" name="first_name" required maxlength="120" autocomplete="given-name"></div>
+            <div class="field-group"><label for="middleName">Middle Name (optional)</label><input id="middleName" name="middle_name" maxlength="120" autocomplete="additional-name"></div>
+            <div class="field-group"><label for="surname">Surname</label><input id="surname" name="surname" required maxlength="120" autocomplete="family-name"></div>
+            <div class="field-group"><label for="studentId">Student ID Number</label><input id="studentId" name="student_id" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" required maxlength="20"></div>
+            <div class="field-group wide"><label for="schoolEmail">Institutional School Email</label><input id="schoolEmail" name="school_email" type="email" required maxlength="180" autocomplete="email"></div>
+            <div class="field-group"><label for="program">Program</label><select id="program" name="program" required></select><small id="programHint" class="field-hint"></small></div>
+            <div class="field-group"><label for="yearLevel">Year &amp; Block</label><select id="yearLevel" name="year_level" required><option value="">Select year &amp; block</option><option value="1A">1A</option><option value="1B">1B</option><option value="2A">2A</option><option value="2B">2B</option><option value="3A">3A</option><option value="3B">3B</option><option value="4A">4A</option><option value="4B">4B</option></select></div>
+            <div class="field-group scholarship-field"><label for="scholarshipType">Scholarship Type</label><select id="scholarshipType" name="scholarship_type"><option value="">Select scholarship</option><option>ACEF</option><option>CHED</option><option>COSCHO</option><option>TZUCHI</option><option>BFAR</option><option>DOST</option><option>LGU</option><option>PTGEA</option><option>TES</option><option>TES-TDP</option><option>Others</option></select></div>
+            <div id="scholarshipOtherField" class="field-group scholarship-field" hidden><label for="scholarshipOther">Please specify scholarship</label><input id="scholarshipOther" name="scholarship_other" maxlength="100"></div>
+          </div>
+          <div id="turnstileRegistration" class="turnstile"></div>
+          <div id="registrationMessage" class="form-message" role="alert"></div>
+          <button id="registerButton" class="primary-button full" type="submit">Submit Registration</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="qrResult" class="section qr-section" hidden>
+      <div class="qr-card">
+        <p class="eyebrow dark">Registration complete</p>
+        <h2>Your permanent QR pass</h2>
+        <div id="qrCode" class="qr-code"></div>
+        <p id="qrMemberName" class="qr-member"></p>
+        <div class="qr-actions">
+          <button id="downloadQr" class="primary-button" type="button">Download PNG</button>
+          <button id="printQr" class="secondary-button" type="button">Print</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="qrRecovery" class="section qr-recovery-section">
+      <div class="qr-recovery-layout">
+        <div class="qr-recovery-copy">
+          <p class="eyebrow dark">Lost your QR pass?</p>
+          <h2>Request a replacement QR pass</h2>
+          <p>Anyone who knows your Student ID can request a replacement. A successful request issues a new pass and invalidates your previous QR. Limit: two requests per member, per organization, per Philippines calendar day.</p>
+        </div>
+        <form id="qrRecoveryForm" class="compact-form">
+          <div class="field-group">
+            <label for="qrRecoveryOrganization">Organization</label>
+            <select id="qrRecoveryOrganization" required>
+              <option value="scholar-circle">Scholars' Circle</option>
+              <option value="confickers">Confickers</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="qrRecoveryStudentId">Student ID</label>
+            <input id="qrRecoveryStudentId" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+          </div>
+          <p id="qrRecoveryMessage" class="form-message" role="status" aria-live="polite"></p>
+          <button id="qrRecoveryButton" class="primary-button full" type="submit">Request replacement QR</button>
+        </form>
+      </div>
+      <div id="qrRecoveryResult" class="qr-card qr-recovery-result" hidden>
+        <p class="eyebrow dark">Replacement ready</p>
+        <h2>Your new QR pass</h2>
+        <div id="qrRecoveryCode" class="qr-code"></div>
+        <p id="qrRecoveryMemberName" class="qr-member"></p>
+        <div class="qr-actions">
+          <button id="downloadRecoveredQr" class="primary-button" type="button">Download PNG</button>
+          <button id="printRecoveredQr" class="secondary-button" type="button">Print</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="attendance" class="section attendance-section">
+      <div class="attendance-layout">
+        <div class="attendance-copy">
+          <p class="eyebrow dark">Attendance lookup</p>
+          <h2>Track your attendance</h2>
+          <p>Enter the Student ID or BISU school email registered with this organization to view the matching attendance records. No verification code is needed.</p>
+        </div>
+        <form id="attendanceForm" class="compact-form">
+          <div class="field-group"><label for="trackOrg">Organization</label><select id="trackOrg" required><option value="scholar-circle">Scholars' Circle</option><option value="confickers">Confickers</option></select></div>
+          <div class="field-group"><label for="trackIdentifier">Student ID or BISU school email</label><input id="trackIdentifier" type="text" required maxlength="180" autocomplete="username" placeholder="Student ID or name@bisu.edu.ph"></div>
+          <button class="primary-button full" type="submit">View attendance records</button>
+        </form>
+      </div>
+      <div id="attendanceResult" class="attendance-result" hidden></div>
+    </section>
+
+    <section id="admin" class="section admin-section" hidden>
+      <div class="admin-shell">
+        <aside class="admin-sidebar">
+          <div class="admin-profile"><img class="admin-profile-logo" src="assets/logos/webicon.png" alt="AttendHub logo"><div><strong>AttendHub Admin</strong><small id="adminOrgLabel">Organization access</small></div></div>
+          <button id="adminMenuToggle" class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-controls="adminMenuPanel" aria-expanded="false">
+            <span></span><span></span><span></span>
+          </button>
+          <div id="adminMenuPanel" class="admin-menu-panel">
+            <nav aria-label="Admin navigation">
+              <button class="admin-nav active" data-admin-view="overview">Overview</button>
+              <button class="admin-nav" data-admin-view="members">Members</button>
+              <button class="admin-nav" data-admin-view="events">Events</button>
+              <button class="admin-nav" data-admin-view="scanner">QR Scanner</button>
+              <button class="admin-nav" data-admin-view="reports">Reports</button>
+              <button class="admin-nav" data-admin-view="subadmins" hidden>Sub-admins</button>
+            </nav>
+            <button id="signOut" class="sign-out">Sign out</button>
+          </div>
+        </aside>
+        <div id="adminContent" class="admin-content"></div>
+      </div>
+    </section>
+
+    <section id="about" class="section about-section">
+      <div class="about-mark"><img src="assets/logos/webicon.png" alt="AttendHub icon"></div>
+      <div class="about-copy">
+        <p class="eyebrow dark">About AttendHub</p>
+        <h2>One platform. Every organization. Every attendance.</h2>
+        <p class="about-scope">AttendHub is designed specifically for BISU Calape and currently serves two organizations: Scholars' Circle and Confickers.</p>
+      </div>
+      <article class="developer-card">
+        <img src="assets/images/image3.jpeg" alt="John Vince Samijon">
+        <div>
+          <p class="eyebrow dark">Web Developer</p>
+          <h3>John Vince Samijon</h3>
+          <p>BSCS 3A</p>
+          <a class="developer-link" href="https://vincesamijon.github.io/vincesamijon/" target="_blank" rel="noopener noreferrer">Know more about me</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div id="adminLoginModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle" hidden>
+    <div class="modal-panel">
+      <button class="modal-close" aria-label="Close">×</button>
+      <h2 id="adminLoginTitle">Administrator sign in</h2>
+      <form id="adminLoginForm" class="compact-form">
+        <div class="field-group"><label for="adminOrganizationSelect">Organization</label><select id="adminOrganizationSelect" required><option value="">Choose organization</option></select></div>
+        <div id="adminCredentials">
+          <div class="field-group"><label for="adminEmail">Email</label><input id="adminEmail" name="email" type="email" required autocomplete="email"></div>
+          <div class="field-group"><label for="adminPassword">Password</label><input id="adminPassword" type="password" required autocomplete="current-password"></div>
+        </div>
+        <div id="adminLoginMessage" class="form-message" role="alert"></div>
+        <button id="adminLoginSubmit" class="primary-button full" type="submit">Sign in</button>
+      </form>
+    </div>
+  </div>
+
+  <button id="adminLoginButton" class="admin-fab" type="button">Admin</button>
+  <footer><span>© 2026 AttendHub</span><span>Secure campus attendance</span></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <script src="js/config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
