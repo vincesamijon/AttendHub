@@ -1346,7 +1346,12 @@ async function loadAdminView(view) {
         result.textContent = "Camera ready. Point it at a student's QR pass.";
       } catch (error) {
         result.className = "scan-result error";
-        result.textContent = error.message || "Camera could not start. Check camera permission and HTTPS.";
+        const errorMessage = typeof error === "string"
+          ? error
+          : error && typeof error.message === "string"
+            ? error.message
+            : "";
+        result.textContent = errorMessage || "Camera could not start. Check camera permission and HTTPS.";
         button.disabled = false;
         button.textContent = "Try camera again";
       }
