@@ -2161,7 +2161,10 @@ async function startScanner() {
       return { width: size, height: size };
     }
   };
-  await scanner.start({ facingMode: { ideal: "environment" } }, scannerConfig, async token => {
+  const facingMode = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    ? "environment"
+    : "user";
+  await scanner.start({ facingMode }, scannerConfig, async token => {
     if (scanInProgress) return;
     scanInProgress = true;
     const result = qs("#scanResult");
