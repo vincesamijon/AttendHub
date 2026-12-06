@@ -286,7 +286,7 @@ function createQrPassImage(token, memberName, organizationName) {
   return createQrPassCard(qrCanvas, memberName, organizationName);
 }
 
-function bindQrPassActions(imageData, organizationSlug, downloadButton, printButton, downloadMessage) {
+function bindQrPassDownload(imageData, organizationSlug, downloadButton, downloadMessage) {
   downloadMessage.textContent = "";
   downloadMessage.hidden = true;
   downloadMessage.className = "form-message";
@@ -300,13 +300,6 @@ function bindQrPassActions(imageData, organizationSlug, downloadButton, printBut
     downloadMessage.className = "form-message success";
     downloadMessage.hidden = false;
   };
-  printButton.onclick = () => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) throw new Error("Allow pop-ups to print the QR pass.");
-    printWindow.document.write(`<html><head><title>AttendHub QR Pass</title><style>body{font-family:Arial;text-align:center;padding:24px;color:#0B1F3A}img{width:min(100%,400px);height:auto}</style></head><body><img alt="AttendHub QR pass" src="${imageData}"></body></html>`);
-    printWindow.document.close();
-    printWindow.print();
-  };
 }
 
 async function showQr(memberName, token, organizationName) {
@@ -318,11 +311,10 @@ async function showQr(memberName, token, organizationName) {
   const card = createQrPassImage(token, memberName, organizationName);
   container.append(card);
   const imageData = card.toDataURL("image/png");
-  bindQrPassActions(
+  bindQrPassDownload(
     imageData,
     activeOrg,
     qs("#downloadQr"),
-    qs("#printQr"),
     qs("#qrDownloadMessage")
   );
   scrollToId("qrResult");
@@ -530,11 +522,10 @@ qrRecoveryForm.addEventListener("submit", async event => {
     qs("#qrRecoveryMemberName").textContent = member.full_name;
     const card = createQrPassImage(data.qr_token, member.full_name, organizations[organizationSlug].name);
     qs("#qrRecoveryCode").replaceChildren(card);
-    bindQrPassActions(
+    bindQrPassDownload(
       card.toDataURL("image/png"),
       organizationSlug,
       qs("#downloadRecoveredQr"),
-      qs("#printRecoveredQr"),
       qs("#qrRecoveryDownloadMessage")
     );
     result.hidden = false;

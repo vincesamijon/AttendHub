@@ -12,6 +12,8 @@ Deno.serve(async req => {
   try {
     const authorization = req.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) return jsonResponse({ error: "Administrator authentication required." }, 401);
+    const accessToken = authorization.slice("Bearer ".length).trim();
+    if (!accessToken) return jsonResponse({ error: "Administrator authentication required." }, 401);
 
     let body: unknown;
     try {
@@ -31,7 +33,7 @@ Deno.serve(async req => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const service = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const authenticatedClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-    const { data: { user }, error: userError } = await authenticatedClient.auth.getUser();
+    const { data: { user }, error: userError } = await authenticatedClient.auth.getUser(accessToken);
     if (userError || !user) return jsonResponse({ error: "Administrator authentication required." }, 401);
 
     const { data: organization, error: organizationError } = await service

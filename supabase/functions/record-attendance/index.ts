@@ -5,9 +5,11 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok",{headers:corsHeaders});
   try {
     const auth = req.headers.get("Authorization");
-    if (!auth) throw new Error("Administrator authentication required");
+    if (!auth?.startsWith("Bearer ")) throw new Error("Administrator authentication required");
+    const accessToken = auth.slice("Bearer ".length).trim();
+    if (!accessToken) throw new Error("Administrator authentication required");
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {global:{headers:{Authorization:auth}}});
-    const { data:{user}, error:userError } = await supabase.auth.getUser();
+    const { data:{user}, error:userError } = await supabase.auth.getUser(accessToken);
     if (userError || !user) throw new Error("Administrator authentication required");
 
     const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
