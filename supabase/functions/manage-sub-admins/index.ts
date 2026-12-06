@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
+const bisuEmailPattern = /^[^\s@]+@bisu\.edu\.ph$/i;
+
 function jsonResponse(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
@@ -27,7 +29,7 @@ Deno.serve(async req => {
     const action = typeof requestBody.action === "string" ? requestBody.action : "create";
     const organizationSlug = typeof requestBody.organization_slug === "string" ? requestBody.organization_slug.trim() : "";
     if (!organizationSlug) return jsonResponse({ error: "Choose an organization." }, 400);
-    if (!["list", "create", "revoke"].includes(action)) return jsonResponse({ error: "Invalid sub-admin action." }, 400);
+    if (!["list", "create", "revoke", "restore"].includes(action)) return jsonResponse({ error: "Invalid sub-admin action." }, 400);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -60,18 +62,26 @@ Deno.serve(async req => {
     if (action === "list") {
       const { data: subAdminRoles, error: listError } = await service
         .from("admin_users")
-        .select("user_id,created_at")
+        .select("user_id,created_at,role")
         .eq("organization_id", organization.id)
-        .eq("role", "sub_admin")
+        .in("role", ["sub_admin", "revoked_sub_admin"])
         .order("created_at", { ascending: true });
       if (listError) throw listError;
 
-      const subAdmins = await Promise.all((subAdminRoles || []).map(async subAdmin => {
+      const accounts = await Promise.all((subAdminRoles || []).map(async subAdmin => {
         const { data, error } = await service.auth.admin.getUserById(subAdmin.user_id);
         if (error || !data.user) throw error || new Error("Could not load a sub-admin account.");
-        return { user_id: subAdmin.user_id, email: data.user.email || "", created_at: subAdmin.created_at };
+        return {
+          user_id: subAdmin.user_id,
+          email: data.user.email || "",
+          created_at: subAdmin.created_at,
+          role: subAdmin.role
+        };
       }));
-      return jsonResponse({ subAdmins });
+      return jsonResponse({
+        subAdmins: accounts.filter(account => account.role === "sub_admin"),
+        revokedSubAdmins: accounts.filter(account => account.role === "revoked_sub_admin")
+      });
     }
 
     if (action === "revoke") {
@@ -82,7 +92,7 @@ Deno.serve(async req => {
 
       const { data: revokedRole, error: revokeError } = await service
         .from("admin_users")
-        .delete()
+        .update({ role: "revoked_sub_admin" })
         .eq("organization_id", organization.id)
         .eq("user_id", userId)
         .eq("role", "sub_admin")
@@ -93,9 +103,61 @@ Deno.serve(async req => {
       return jsonResponse({ revoked: true });
     }
 
+    if (action === "restore") {
+      const email = typeof requestBody.email === "string" ? requestBody.email.trim().toLowerCase() : "";
+      if (!bisuEmailPattern.test(email)) return jsonResponse({ error: "Enter a BISU school email address." }, 400);
+
+      let existingUserId: string | null = null;
+      for (let page = 1; ; page += 1) {
+        const { data, error } = await service.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) throw error;
+        const matchedUser = data.users.find(authUser => authUser.email?.toLowerCase() === email);
+        if (matchedUser) {
+          existingUserId = matchedUser.id;
+          break;
+        }
+        if (data.users.length < 1000) break;
+      }
+      if (!existingUserId) return jsonResponse({ error: "No existing account was found for this email. Create the sub-admin account first." }, 404);
+
+      const { data: existingRole, error: existingRoleError } = await service
+        .from("admin_users")
+        .select("id,role")
+        .eq("organization_id", organization.id)
+        .eq("user_id", existingUserId)
+        .maybeSingle();
+      if (existingRoleError) throw existingRoleError;
+      if (existingRole?.role === "sub_admin") {
+        return jsonResponse({ restored: false, alreadyActive: true, email });
+      }
+      if (existingRole && existingRole.role !== "revoked_sub_admin") {
+        return jsonResponse({ error: "This account already has another administrator role in this organization." }, 409);
+      }
+
+      if (existingRole) {
+        const { data: restoredRole, error: restoreError } = await service
+          .from("admin_users")
+          .update({ role: "sub_admin" })
+          .eq("id", existingRole.id)
+          .eq("role", "revoked_sub_admin")
+          .select("id")
+          .maybeSingle();
+        if (restoreError) throw restoreError;
+        if (!restoredRole) return jsonResponse({ error: "This account's access changed. Refresh the list and try again." }, 409);
+      } else {
+        const { error: restoreError } = await service.from("admin_users").insert({
+          organization_id: organization.id,
+          user_id: existingUserId,
+          role: "sub_admin"
+        });
+        if (restoreError) throw restoreError;
+      }
+      return jsonResponse({ restored: true, email });
+    }
+
     const email = typeof requestBody.email === "string" ? requestBody.email.trim().toLowerCase() : "";
     const password = typeof requestBody.password === "string" ? requestBody.password : "";
-    if (!/^[^\s@]+@bisu\.edu\.ph$/i.test(email)) return jsonResponse({ error: "Enter a BISU school email address." }, 400);
+    if (!bisuEmailPattern.test(email)) return jsonResponse({ error: "Enter a BISU school email address." }, 400);
     if (password.length < 12 || password.length > 128) {
       return jsonResponse({ error: "Passwords must be between 12 and 128 characters." }, 400);
     }
@@ -106,7 +168,7 @@ Deno.serve(async req => {
       email_confirm: true
     });
     if (createUserError || !userResult.user) {
-      return jsonResponse({ error: "Could not create this account. The email may already have an account." }, 409);
+      return jsonResponse({ error: "An account with this email may already exist. Use Restore access if it was previously revoked." }, 409);
     }
 
     const { error: roleInsertError } = await service.from("admin_users").insert({

@@ -1140,7 +1140,7 @@ async function loadAdminView(view) {
         <div class="sub-admin-list-heading">
           <div>
             <h3 id="subAdminListTitle">Current sub-admins</h3>
-            <p>Revoking access removes their role in this organization; it does not delete their sign-in account.</p>
+            <p>Revoking access disables their sub-admin role without deleting their sign-in account. You can restore access later.</p>
           </div>
           <button id="refreshSubAdmins" class="secondary-button" type="button">Refresh list</button>
         </div>
@@ -1152,6 +1152,30 @@ async function loadAdminView(view) {
           </table>
         </div>
       </section>`;
+    content.insertAdjacentHTML("beforeend", `
+      <section class="sub-admin-list-section" aria-labelledby="revokedSubAdminTitle">
+        <div class="sub-admin-list-heading">
+          <div>
+            <h3 id="revokedSubAdminTitle">Revoked sub-admins</h3>
+            <p>Newly revoked accounts appear here. For an account revoked before this update, enter its existing BISU email below.</p>
+          </div>
+        </div>
+        <form id="subAdminRestoreForm" class="sub-admin-restore-form">
+          <div class="field-group">
+            <label for="restoreSubAdminEmail">Existing BISU account email</label>
+            <input id="restoreSubAdminEmail" type="email" autocomplete="email" maxlength="180" required>
+          </div>
+          <button id="restoreSubAdminByEmail" class="secondary-button" type="submit">Restore access</button>
+          <p id="restoreSubAdminMessage" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+        <p id="revokedSubAdminListMessage" class="form-message" role="status" aria-live="polite">Loading revoked accounts...</p>
+        <div id="revokedSubAdminTableWrap" class="admin-table-wrap sub-admin-table-wrap" hidden>
+          <table class="admin-table sub-admin-table">
+            <thead><tr><th>BISU email</th><th>Originally added</th><th>Access</th></tr></thead>
+            <tbody id="revokedSubAdminRows"></tbody>
+          </table>
+        </div>
+      </section>`);
     const manageSubAdmins = async requestBody => {
       const { data, error } = await supabase.functions.invoke("manage-sub-admins", { body: requestBody });
       if (error) {
@@ -1172,40 +1196,55 @@ async function loadAdminView(view) {
     };
     const subAdminListMessage = qs("#subAdminListMessage");
     const subAdminListTableWrap = qs("#subAdminListTableWrap");
+    const revokedSubAdminListMessage = qs("#revokedSubAdminListMessage");
+    const revokedSubAdminTableWrap = qs("#revokedSubAdminTableWrap");
+    const renderSubAdminRows = (accounts, actionLabel) => accounts.map(subAdmin => {
+      const createdAt = Date.parse(subAdmin.created_at);
+      const addedDate = Number.isFinite(createdAt) ? new Date(createdAt).toLocaleDateString() : "—";
+      const action = actionLabel === "Revoke access"
+        ? `<button class="event-action-delete sub-admin-revoke" type="button" data-sub-admin-email="${escapeHtml(subAdmin.email)}" data-sub-admin-id="${escapeHtml(subAdmin.user_id)}">${actionLabel}</button>`
+        : `<button class="secondary-button sub-admin-restore" type="button" data-sub-admin-email="${escapeHtml(subAdmin.email)}">${actionLabel}</button>`;
+      return `<tr><td>${escapeHtml(subAdmin.email)}</td><td>${escapeHtml(addedDate)}</td><td>${action}</td></tr>`;
+    }).join("");
     const refreshSubAdminList = async () => {
       subAdminListMessage.textContent = "Loading sub-admin accounts...";
       subAdminListMessage.className = "form-message";
       subAdminListMessage.hidden = false;
       subAdminListTableWrap.hidden = true;
+      revokedSubAdminListMessage.textContent = "Loading revoked accounts...";
+      revokedSubAdminListMessage.className = "form-message";
+      revokedSubAdminListMessage.hidden = false;
+      revokedSubAdminTableWrap.hidden = true;
       try {
         const data = await manageSubAdmins({ action: "list", organization_slug: activeOrganization.slug });
-        if (!Array.isArray(data.subAdmins) || !data.subAdmins.every(subAdmin =>
+        const isValidAccountList = accounts => Array.isArray(accounts) && accounts.every(subAdmin =>
           subAdmin
           && typeof subAdmin.user_id === "string"
           && typeof subAdmin.email === "string"
           && typeof subAdmin.created_at === "string"
-        )) {
+        );
+        if (!isValidAccountList(data.subAdmins) || !isValidAccountList(data.revokedSubAdmins)) {
           throw new Error("The sub-admin list response was invalid.");
         }
         if (!data.subAdmins.length) {
-          subAdminListMessage.textContent = "There are no sub-admin accounts for this organization yet.";
-          return true;
+          subAdminListMessage.textContent = "There are no active sub-admin accounts for this organization.";
+        } else {
+          qs("#subAdminRows").innerHTML = renderSubAdminRows(data.subAdmins, "Revoke access");
+          subAdminListMessage.hidden = true;
+          subAdminListTableWrap.hidden = false;
         }
-        qs("#subAdminRows").innerHTML = data.subAdmins.map(subAdmin => {
-          const createdAt = Date.parse(subAdmin.created_at);
-          const addedDate = Number.isFinite(createdAt) ? new Date(createdAt).toLocaleDateString() : "—";
-          return `<tr>
-            <td>${escapeHtml(subAdmin.email)}</td>
-            <td>${escapeHtml(addedDate)}</td>
-            <td><button class="event-action-delete sub-admin-revoke" type="button" data-sub-admin-id="${escapeHtml(subAdmin.user_id)}" data-sub-admin-email="${escapeHtml(subAdmin.email)}">Revoke access</button></td>
-          </tr>`;
-        }).join("");
-        subAdminListMessage.hidden = true;
-        subAdminListTableWrap.hidden = false;
+        if (!data.revokedSubAdmins.length) {
+          revokedSubAdminListMessage.textContent = "There are no revoked sub-admin accounts for this organization.";
+        } else {
+          qs("#revokedSubAdminRows").innerHTML = renderSubAdminRows(data.revokedSubAdmins, "Allow access");
+          revokedSubAdminListMessage.hidden = true;
+          revokedSubAdminTableWrap.hidden = false;
+        }
         return true;
       } catch (error) {
         subAdminListMessage.textContent = error.message || "Unable to load sub-admin accounts.";
         subAdminListMessage.className = "form-message error";
+        revokedSubAdminListMessage.hidden = true;
         return false;
       }
     };
@@ -1243,6 +1282,67 @@ async function loadAdminView(view) {
         subAdminListMessage.hidden = false;
         button.disabled = false;
         button.textContent = "Revoke access";
+      }
+    });
+    const restoreSubAdminAccess = async email => {
+      const result = await manageSubAdmins({
+        action: "restore",
+        organization_slug: activeOrganization.slug,
+        email
+      });
+      const refreshed = await refreshSubAdminList();
+      return result.alreadyActive
+        ? `Sub-admin access is already active for ${email}.`
+        : refreshed
+          ? `Sub-admin access restored for ${email}.`
+          : `Access was restored for ${email}, but the list could not be refreshed.`;
+    };
+    qs("#revokedSubAdminRows").addEventListener("click", async event => {
+      const button = event.target.closest(".sub-admin-restore");
+      if (!button) return;
+      const email = button.dataset.subAdminEmail;
+      button.disabled = true;
+      button.textContent = "Restoring...";
+      try {
+        const message = await restoreSubAdminAccess(email);
+        revokedSubAdminListMessage.textContent = message;
+        revokedSubAdminListMessage.className = "form-message success";
+        revokedSubAdminListMessage.hidden = false;
+      } catch (error) {
+        revokedSubAdminListMessage.textContent = error.message || "Unable to restore sub-admin access.";
+        revokedSubAdminListMessage.className = "form-message error";
+        revokedSubAdminListMessage.hidden = false;
+        button.disabled = false;
+        button.textContent = "Allow access";
+      }
+    });
+    qs("#subAdminRestoreForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const email = qs("#restoreSubAdminEmail").value.trim().toLowerCase();
+      const button = qs("#restoreSubAdminByEmail");
+      const message = qs("#restoreSubAdminMessage");
+      button.disabled = true;
+      message.textContent = "Restoring sub-admin access...";
+      message.className = "form-message";
+      try {
+        const result = await manageSubAdmins({
+          action: "restore",
+          organization_slug: activeOrganization.slug,
+          email
+        });
+        qs("#subAdminRestoreForm").reset();
+        const refreshed = await refreshSubAdminList();
+        message.textContent = result.alreadyActive
+          ? `Sub-admin access is already active for ${email}.`
+          : refreshed
+            ? `Sub-admin access restored for ${email}.`
+            : `Access was restored for ${email}, but the list could not be refreshed.`;
+        message.className = "form-message success";
+      } catch (error) {
+        message.textContent = error.message || "Unable to restore sub-admin access.";
+        message.className = "form-message error";
+      } finally {
+        button.disabled = false;
       }
     });
     qs("#subAdminForm").addEventListener("submit", async event => {

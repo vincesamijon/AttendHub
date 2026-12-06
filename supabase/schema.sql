@@ -78,7 +78,7 @@ create table admin_users (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid references organizations(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
-  role text not null check (role in ('platform_admin','organization_admin','officer','sub_admin')),
+  role text not null check (role in ('platform_admin','organization_admin','officer','sub_admin','revoked_sub_admin')),
   created_at timestamptz not null default now(),
   unique (organization_id, user_id)
 );
