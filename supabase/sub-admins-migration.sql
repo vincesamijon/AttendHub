@@ -23,6 +23,13 @@ for update using (
   is_platform_admin() or organization_id in (select admin_write_organization_ids())
 );
 
+drop policy if exists members_admin_delete on public.members;
+create policy members_admin_delete on public.members
+for delete using (
+  status = 'inactive'
+  and (is_platform_admin() or organization_id in (select admin_write_organization_ids()))
+);
+
 drop policy if exists events_admin_all on public.events;
 drop policy if exists events_admin_read on public.events;
 drop policy if exists events_admin_insert on public.events;

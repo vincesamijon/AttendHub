@@ -1385,7 +1385,11 @@ async function loadAdminView(view) {
       const activeMembers = members.filter(member => member.status === "active");
       const sortedEvents = [...events].sort((a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")));
       content.innerHTML = `
-        <h2>Dashboard Overview</h2>
+        <header class="dashboard-page-heading">
+          <p class="eyebrow dark">Organization overview</p>
+          <h2>Dashboard Overview</h2>
+          <p>Membership, events, and attendance at a glance.</p>
+        </header>
         <div class="stat-grid">
           <div class="stat-card"><strong>${activeMembers.length}</strong><span>Active members</span></div>
           <div class="stat-card"><strong>${events.length}</strong><span>Total events</span></div>
@@ -1512,6 +1516,7 @@ async function loadAdminView(view) {
             <button id="memberStatusToggle" class="${member.status === "active" ? "member-action-deactivate" : "member-action-reactivate"}" type="button">
               ${member.status === "active" ? "Deactivate member" : "Restore member"}
             </button>
+            ${member.status === "inactive" ? `<button id="deleteInactiveMember" class="event-action-delete" type="button">Permanently delete member</button>` : ""}
           </div>
           ${isSubAdmin ? `<p class="member-readonly-note">Sub-admin access is view-only for member records.</p>` : ""}
           <p id="memberStatusMessage" class="form-message error" role="alert" hidden></p>`;
@@ -1608,6 +1613,34 @@ async function loadAdminView(view) {
         }
         if (clickEvent.target.closest("#cancelMemberEdit")) {
           renderMemberDetails(member);
+          return;
+        }
+        const deleteButton = clickEvent.target.closest("#deleteInactiveMember");
+        if (deleteButton) {
+          if (member.status !== "inactive") return;
+          if (!window.confirm(`Permanently delete ${member.full_name || "this member"}? This cannot be undone. Their attendance history and pending verification codes will also be deleted.`)) return;
+          deleteButton.disabled = true;
+          deleteButton.textContent = "Deleting...";
+          const statusMessage = qs("#memberStatusMessage");
+          const { data, error } = await supabase
+            .from("members")
+            .delete()
+            .eq("id", member.id)
+            .eq("organization_id", activeOrganization.id)
+            .eq("status", "inactive")
+            .select("id")
+            .maybeSingle();
+          if (error || !data) {
+            statusMessage.textContent = error
+              ? `Unable to permanently delete this member: ${error.message}`
+              : "This member is no longer deactivated or could not be found.";
+            statusMessage.hidden = false;
+            deleteButton.disabled = false;
+            deleteButton.textContent = "Permanently delete member";
+            return;
+          }
+          memberDetailsDialog.close();
+          await loadAdminView("members");
           return;
         }
         const button = clickEvent.target.closest("#memberStatusToggle");

@@ -40,6 +40,11 @@ for update using (
 ) with check (
   is_platform_admin() or organization_id in (select admin_write_organization_ids())
 );
+create policy members_admin_delete on members
+for delete using (
+  status = 'inactive'
+  and (is_platform_admin() or organization_id in (select admin_write_organization_ids()))
+);
 
 create policy events_admin_read on events
 for select using (
