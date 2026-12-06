@@ -41,20 +41,24 @@ create table events (
   event_start_at timestamptz,
   event_end_at timestamptz,
   entrance_opens_at timestamptz,
+  entrance_closes_at timestamptz,
+  exit_opens_at timestamptz,
   exit_closes_at timestamptz,
   status text not null default 'upcoming' check (status in ('upcoming','active','completed','cancelled')),
   created_at timestamptz not null default now(),
   constraint events_attendance_schedule_valid check (
-    (event_start_at is null and event_end_at is null and entrance_opens_at is null and exit_closes_at is null)
+    (event_start_at is null and event_end_at is null and entrance_opens_at is null and entrance_closes_at is null and exit_opens_at is null and exit_closes_at is null)
     or (
       event_start_at is not null
       and event_end_at is not null
       and entrance_opens_at is not null
+      and entrance_closes_at is not null
+      and exit_opens_at is not null
       and exit_closes_at is not null
       and event_start_at < event_end_at
-      and entrance_opens_at < event_start_at
-      and timezone('Asia/Manila', entrance_opens_at)::date = timezone('Asia/Manila', event_start_at)::date
-      and exit_closes_at >= event_end_at
+      and entrance_opens_at < entrance_closes_at
+      and exit_opens_at < exit_closes_at
+      and (entrance_closes_at <= exit_opens_at or exit_closes_at <= entrance_opens_at)
     )
   )
 );
@@ -99,7 +103,7 @@ create table attendance_otps (
 create index members_org_idx on members(organization_id);
 create index members_email_idx on members(school_email);
 create index events_org_status_idx on events(organization_id,status);
-create index events_attendance_sessions_idx on events(organization_id,entrance_opens_at,event_start_at,event_end_at,exit_closes_at);
+create index events_attendance_sessions_idx on events(organization_id,entrance_opens_at,entrance_closes_at,exit_opens_at,exit_closes_at);
 create index attendance_org_event_idx on attendance(organization_id,event_id);
 create index registration_attempt_ip_idx on registration_attempts(ip_identifier,created_at);
 

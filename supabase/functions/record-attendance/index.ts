@@ -32,21 +32,19 @@ Deno.serve(async (req) => {
 
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
-    const exitCutoffIso = new Date(now + 60 * 60 * 1000).toISOString();
     const { data:events,error:eventError } = await service.from("events")
-      .select("id,organization_id,event_name,event_start_at,event_end_at,entrance_opens_at,exit_closes_at")
+      .select("id,organization_id,event_name,entrance_opens_at,entrance_closes_at,exit_opens_at,exit_closes_at")
       .eq("organization_id",organization.id)
       .neq("status","cancelled")
-      .or(`and(entrance_opens_at.lte.${nowIso},event_start_at.gt.${nowIso}),and(event_start_at.lte.${nowIso},event_end_at.lte.${exitCutoffIso},exit_closes_at.gt.${nowIso})`);
+      .or(`and(entrance_opens_at.lte.${nowIso},entrance_closes_at.gt.${nowIso}),and(exit_opens_at.lte.${nowIso},exit_closes_at.gt.${nowIso})`);
     if (eventError) throw eventError;
     const openSessions = (events || []).flatMap(event => {
-      const eventStart = Date.parse(event.event_start_at);
-      const eventEnd = Date.parse(event.event_end_at);
       const entranceOpens = Date.parse(event.entrance_opens_at);
-      const exitOpens = Math.max(eventStart,eventEnd-60*60*1000);
+      const entranceCloses = Date.parse(event.entrance_closes_at);
+      const exitOpens = Date.parse(event.exit_opens_at);
       const exitCloses = Date.parse(event.exit_closes_at);
       const sessions = [];
-      if (now >= entranceOpens && now < eventStart) sessions.push({event,type:"entrance"});
+      if (now >= entranceOpens && now < entranceCloses) sessions.push({event,type:"entrance"});
       if (now >= exitOpens && now < exitCloses) sessions.push({event,type:"exit"});
       return sessions;
     });

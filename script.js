@@ -724,6 +724,10 @@ function isoToManilaDateTimeInput(value) {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
+function isoToManilaTimeInput(value) {
+  return isoToManilaDateTimeInput(value).split("T")[1] || "";
+}
+
 function formatManilaDateTime(value) {
   if (!value) return "Schedule needed";
   return new Intl.DateTimeFormat("en-PH", {
@@ -731,13 +735,6 @@ function formatManilaDateTime(value) {
     timeStyle: "short",
     timeZone: "Asia/Manila"
   }).format(new Date(value));
-}
-
-function getExitSessionStart(eventStartAt, eventEndAt) {
-  const eventStart = Date.parse(eventStartAt);
-  const eventEnd = Date.parse(eventEndAt);
-  if (!Number.isFinite(eventStart) || !Number.isFinite(eventEnd) || eventEnd <= eventStart) return null;
-  return Math.max(eventStart, eventEnd - 60 * 60 * 1000);
 }
 
 function getEventStatus(event) {
@@ -752,14 +749,13 @@ function getEventStatus(event) {
 function getOpenAttendanceSessions(events, now = Date.now()) {
   return events.flatMap(event => {
     if (event.status === "cancelled") return [];
-    const eventStart = Date.parse(event.event_start_at);
-    const eventEnd = Date.parse(event.event_end_at);
     const entranceOpens = Date.parse(event.entrance_opens_at);
+    const entranceCloses = Date.parse(event.entrance_closes_at);
+    const exitOpens = Date.parse(event.exit_opens_at);
     const exitCloses = Date.parse(event.exit_closes_at);
-    const exitOpens = getExitSessionStart(event.event_start_at, event.event_end_at);
-    if (![eventStart, eventEnd, entranceOpens, exitCloses].every(Number.isFinite) || exitOpens === null) return [];
+    if (![entranceOpens, entranceCloses, exitOpens, exitCloses].every(Number.isFinite)) return [];
     const sessions = [];
-    if (now >= entranceOpens && now < eventStart) sessions.push({ event, type:"entrance" });
+    if (now >= entranceOpens && now < entranceCloses) sessions.push({ event, type:"entrance" });
     if (now >= exitOpens && now < exitCloses) sessions.push({ event, type:"exit" });
     return sessions;
   });
@@ -1299,7 +1295,7 @@ async function loadAdminView(view) {
     let events;
     try {
       events = await supabaseQuery("events", {
-        select:"id,event_name,event_start_at,event_end_at,entrance_opens_at,exit_closes_at,status",
+        select:"id,event_name,event_start_at,event_end_at,entrance_opens_at,entrance_closes_at,exit_opens_at,exit_closes_at,status",
         limit:1000
       });
     } catch (error) {
@@ -1315,6 +1311,8 @@ async function loadAdminView(view) {
       event.event_start_at &&
       event.event_end_at &&
       event.entrance_opens_at &&
+      event.entrance_closes_at &&
+      event.exit_opens_at &&
       event.exit_closes_at
     );
     if (!scheduledEvents.length) {
@@ -1722,12 +1720,15 @@ async function loadAdminView(view) {
             <div class="field-group"><label for="eventName">Event Name</label><input id="eventName" maxlength="120" required></div>
             <div class="field-group"><label for="eventTheme">Event Theme</label><input id="eventTheme" maxlength="160" required></div>
             <div class="field-group event-form-wide"><label for="eventDescription">Description</label><textarea id="eventDescription" maxlength="2000" required></textarea></div>
-            <div class="field-group"><label for="eventStartAt">Official Start Date &amp; Time</label><input id="eventStartAt" type="datetime-local" step="60" required></div>
-            <div class="field-group"><label for="eventEndAt">Official End Date &amp; Time</label><input id="eventEndAt" type="datetime-local" step="60" required></div>
+            <div class="field-group"><label for="eventDate">Event Date</label><input id="eventDate" type="date" required><small>All event and scanning times use this date.</small></div>
+            <div class="field-group"><label for="eventStartAt">Official Start Time</label><input id="eventStartAt" type="time" step="60" required></div>
+            <div class="field-group"><label for="eventEndAt">Official End Time</label><input id="eventEndAt" type="time" step="60" required></div>
             <div class="field-group"><label for="eventVenue">Venue</label><input id="eventVenue" maxlength="200" required></div>
             <div class="field-group"><label for="guestSpeaker">Guest Speaker (optional)</label><input id="guestSpeaker" maxlength="160"></div>
-            <div class="field-group"><label for="entranceOpensAt">Entrance Attendance Opens</label><input id="entranceOpensAt" type="datetime-local" step="60" required><small>Must be on the event day and before the official start; entrance closes automatically at the start.</small></div>
-            <div class="field-group"><label for="exitClosesAt">Exit Attendance Closes</label><input id="exitClosesAt" type="datetime-local" step="60" required><small>Exit opens automatically one hour before the official end, but not before the event starts.</small></div>
+            <div class="field-group"><label for="entranceOpensAt">Entrance Scanning Starts</label><input id="entranceOpensAt" type="time" step="60" required></div>
+            <div class="field-group"><label for="entranceClosesAt">Entrance Scanning Ends</label><input id="entranceClosesAt" type="time" step="60" required></div>
+            <div class="field-group"><label for="exitOpensAt">Exit Scanning Starts</label><input id="exitOpensAt" type="time" step="60" required></div>
+            <div class="field-group"><label for="exitClosesAt">Exit Scanning Ends</label><input id="exitClosesAt" type="time" step="60" required></div>
             <div id="eventFormMessage" class="form-message event-form-wide" role="alert"></div>
             <button id="saveEventButton" class="primary-button event-form-wide" type="submit">Create Event</button>
           </form>
@@ -1743,18 +1744,17 @@ async function loadAdminView(view) {
         const officialSchedule = event.event_start_at && event.event_end_at
           ? `${formatManilaDateTime(event.event_start_at)} to ${formatManilaDateTime(event.event_end_at)}`
           : event.event_date || "Schedule needed";
-        const entranceSession = event.entrance_opens_at && event.event_start_at
-          ? `${formatManilaDateTime(event.entrance_opens_at)} to ${formatManilaDateTime(event.event_start_at)}`
+        const entranceSession = event.entrance_opens_at && event.entrance_closes_at
+          ? `${formatManilaDateTime(event.entrance_opens_at)} to ${formatManilaDateTime(event.entrance_closes_at)}`
           : "Schedule needed";
-        const exitSessionStart = getExitSessionStart(event.event_start_at, event.event_end_at);
-        const exitSession = exitSessionStart !== null && event.exit_closes_at
-          ? `${formatManilaDateTime(new Date(exitSessionStart).toISOString())} to ${formatManilaDateTime(event.exit_closes_at)}`
+        const exitSession = event.exit_opens_at && event.exit_closes_at
+          ? `${formatManilaDateTime(event.exit_opens_at)} to ${formatManilaDateTime(event.exit_closes_at)}`
           : "Schedule needed";
         return { officialSchedule, entranceSession, exitSession };
       };
       const renderEvents = async () => {
         existingEvents = await supabaseQuery("events", {
-          select:"id,event_name,event_theme,description,venue,guest_speaker,event_date,event_start_at,event_end_at,entrance_opens_at,exit_closes_at,status",
+          select:"id,event_name,event_theme,description,venue,guest_speaker,event_date,event_start_at,event_end_at,entrance_opens_at,entrance_closes_at,exit_opens_at,exit_closes_at,status",
           limit:1000
         });
         const statusOrder = { Active:0, Upcoming:1, Completed:2, "Schedule needed":3, Cancelled:4 };
@@ -1785,18 +1785,17 @@ async function loadAdminView(view) {
       const eventFormPanel = qs("#eventFormPanel");
       const openEventFormButton = qs("#openEventForm");
       const eventForm = qs("#eventForm");
+      const eventDateInput = qs("#eventDate");
       const eventStartInput = qs("#eventStartAt");
       const eventEndInput = qs("#eventEndAt");
       const entranceOpenInput = qs("#entranceOpensAt");
+      const entranceCloseInput = qs("#entranceClosesAt");
+      const exitOpenInput = qs("#exitOpensAt");
       const exitCloseInput = qs("#exitClosesAt");
       let editingEventId = null;
       const resetEventForm = () => {
         eventForm.reset();
         editingEventId = null;
-        eventEndInput.removeAttribute("min");
-        entranceOpenInput.removeAttribute("min");
-        entranceOpenInput.removeAttribute("max");
-        exitCloseInput.removeAttribute("min");
         qs("#eventFormTitle").textContent = "Create an event";
         qs("#saveEventButton").textContent = "Create Event";
         qs("#eventFormMessage").textContent = "";
@@ -1812,14 +1811,13 @@ async function loadAdminView(view) {
           qs("#eventDescription").value = eventRecord.description || "";
           qs("#eventVenue").value = eventRecord.venue || "";
           qs("#guestSpeaker").value = eventRecord.guest_speaker || "";
-          eventStartInput.value = isoToManilaDateTimeInput(eventRecord.event_start_at);
-          eventEndInput.value = isoToManilaDateTimeInput(eventRecord.event_end_at);
-          entranceOpenInput.value = isoToManilaDateTimeInput(eventRecord.entrance_opens_at);
-          exitCloseInput.value = isoToManilaDateTimeInput(eventRecord.exit_closes_at);
-          eventEndInput.min = eventStartInput.value;
-          entranceOpenInput.min = `${eventStartInput.value.split("T")[0]}T00:00`;
-          entranceOpenInput.max = eventStartInput.value;
-          exitCloseInput.min = eventEndInput.value;
+          eventDateInput.value = eventRecord.event_date || isoToManilaDateTimeInput(eventRecord.event_start_at).split("T")[0];
+          eventStartInput.value = isoToManilaTimeInput(eventRecord.event_start_at);
+          eventEndInput.value = isoToManilaTimeInput(eventRecord.event_end_at);
+          entranceOpenInput.value = isoToManilaTimeInput(eventRecord.entrance_opens_at);
+          entranceCloseInput.value = isoToManilaTimeInput(eventRecord.entrance_closes_at);
+          exitOpenInput.value = isoToManilaTimeInput(eventRecord.exit_opens_at);
+          exitCloseInput.value = isoToManilaTimeInput(eventRecord.exit_closes_at);
         }
         qs("#eventPageMessage").hidden = true;
         eventFormPanel.hidden = false;
@@ -1906,16 +1904,6 @@ async function loadAdminView(view) {
       eventDetailsDialog.addEventListener("click", clickEvent => {
         if (clickEvent.target === eventDetailsDialog) eventDetailsDialog.close();
       });
-      eventStartInput.addEventListener("input", () => {
-        eventEndInput.min = eventStartInput.value;
-        entranceOpenInput.min = eventStartInput.value
-          ? `${eventStartInput.value.split("T")[0]}T00:00`
-          : "";
-        entranceOpenInput.max = eventStartInput.value;
-      });
-      eventEndInput.addEventListener("input", () => {
-        exitCloseInput.min = eventEndInput.value;
-      });
       eventForm.addEventListener("submit", async event => {
         event.preventDefault();
         const button = qs("#saveEventButton");
@@ -1925,33 +1913,34 @@ async function loadAdminView(view) {
         const wasEditing = Boolean(editingEventId);
         let eventSaved = false;
         try {
-          const eventStartAt = manilaDateTimeToIso(eventStartInput.value);
-          const eventEndAt = manilaDateTimeToIso(eventEndInput.value);
-          const entranceOpensAt = manilaDateTimeToIso(entranceOpenInput.value);
-          const exitClosesAt = manilaDateTimeToIso(exitCloseInput.value);
+          const eventDate = eventDateInput.value;
+          const eventStartAt = manilaDateTimeToIso(`${eventDate}T${eventStartInput.value}`);
+          const eventEndAt = manilaDateTimeToIso(`${eventDate}T${eventEndInput.value}`);
+          const entranceOpensAt = manilaDateTimeToIso(`${eventDate}T${entranceOpenInput.value}`);
+          const entranceClosesAt = manilaDateTimeToIso(`${eventDate}T${entranceCloseInput.value}`);
+          const exitOpensAt = manilaDateTimeToIso(`${eventDate}T${exitOpenInput.value}`);
+          const exitClosesAt = manilaDateTimeToIso(`${eventDate}T${exitCloseInput.value}`);
           const startTime = Date.parse(eventStartAt);
           const endTime = Date.parse(eventEndAt);
           const entranceOpenTime = Date.parse(entranceOpensAt);
+          const entranceCloseTime = Date.parse(entranceClosesAt);
+          const exitOpenTime = Date.parse(exitOpensAt);
           const exitCloseTime = Date.parse(exitClosesAt);
-          const exitOpenTime = Math.max(startTime,endTime-60*60*1000);
           if (endTime <= startTime) throw new Error("The official end must be after the official start.");
-          if (entranceOpenInput.value.split("T")[0] !== eventStartInput.value.split("T")[0]) {
-            throw new Error("Entrance attendance must open on the same calendar day as the event.");
+          if (entranceCloseTime <= entranceOpenTime) throw new Error("Entrance scanning must end after it starts.");
+          if (exitCloseTime <= exitOpenTime) throw new Error("Exit scanning must end after it starts.");
+          if (entranceOpenTime < exitCloseTime && exitOpenTime < entranceCloseTime) {
+            throw new Error("Entrance and exit scanning windows cannot overlap.");
           }
-          if (entranceOpenTime >= startTime) throw new Error("Entrance attendance must open before the official event start.");
-          if (exitCloseTime < endTime) throw new Error("Exit attendance must close at or after the official event end.");
           const plannedSessions = [
-            { start:entranceOpenTime, end:startTime },
+            { start:entranceOpenTime, end:entranceCloseTime },
             { start:exitOpenTime, end:exitCloseTime }
           ];
           const overlapsExistingSession = existingEvents.some(existingEvent => {
-            if (existingEvent.id === editingEventId || existingEvent.status === "cancelled" || !existingEvent.event_start_at || !existingEvent.event_end_at || !existingEvent.entrance_opens_at || !existingEvent.exit_closes_at) return false;
-            const existingStart = Date.parse(existingEvent.event_start_at);
-            const existingExitStart = getExitSessionStart(existingEvent.event_start_at, existingEvent.event_end_at);
-            if (existingExitStart === null) return false;
+            if (existingEvent.id === editingEventId || existingEvent.status === "cancelled" || !existingEvent.entrance_opens_at || !existingEvent.entrance_closes_at || !existingEvent.exit_opens_at || !existingEvent.exit_closes_at) return false;
             const existingSessions = [
-              { start:Date.parse(existingEvent.entrance_opens_at), end:existingStart },
-              { start:existingExitStart, end:Date.parse(existingEvent.exit_closes_at) }
+              { start:Date.parse(existingEvent.entrance_opens_at), end:Date.parse(existingEvent.entrance_closes_at) },
+              { start:Date.parse(existingEvent.exit_opens_at), end:Date.parse(existingEvent.exit_closes_at) }
             ];
             return plannedSessions.some(session => existingSessions.some(existingSession =>
               session.start < existingSession.end && existingSession.start < session.end
@@ -1971,10 +1960,12 @@ async function loadAdminView(view) {
             description,
             venue,
             guest_speaker:qs("#guestSpeaker").value.trim() || null,
-            event_date:eventStartInput.value.split("T")[0],
+            event_date:eventDate,
             event_start_at:eventStartAt,
             event_end_at:eventEndAt,
             entrance_opens_at:entranceOpensAt,
+            entrance_closes_at:entranceClosesAt,
+            exit_opens_at:exitOpensAt,
             exit_closes_at:exitClosesAt
           };
           if (editingEventId) {
