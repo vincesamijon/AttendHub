@@ -286,12 +286,19 @@ function createQrPassImage(token, memberName, organizationName) {
   return createQrPassCard(qrCanvas, memberName, organizationName);
 }
 
-function bindQrPassActions(imageData, organizationSlug, downloadButton, printButton) {
+function bindQrPassActions(imageData, organizationSlug, downloadButton, printButton, downloadMessage) {
+  downloadMessage.textContent = "";
+  downloadMessage.hidden = true;
+  downloadMessage.className = "form-message";
   downloadButton.onclick = () => {
     const link = document.createElement("a");
-    link.download = `attendhub-${organizationSlug}-qr-pass.png`;
+    const filename = `attendhub-${organizationSlug}-qr-pass.png`;
+    link.download = filename;
     link.href = imageData;
     link.click();
+    downloadMessage.textContent = `QR pass download started (${filename}). Check your Downloads folder.`;
+    downloadMessage.className = "form-message success";
+    downloadMessage.hidden = false;
   };
   printButton.onclick = () => {
     const printWindow = window.open("", "_blank");
@@ -311,7 +318,13 @@ async function showQr(memberName, token, organizationName) {
   const card = createQrPassImage(token, memberName, organizationName);
   container.append(card);
   const imageData = card.toDataURL("image/png");
-  bindQrPassActions(imageData, activeOrg, qs("#downloadQr"), qs("#printQr"));
+  bindQrPassActions(
+    imageData,
+    activeOrg,
+    qs("#downloadQr"),
+    qs("#printQr"),
+    qs("#qrDownloadMessage")
+  );
   scrollToId("qrResult");
 }
 
@@ -478,6 +491,9 @@ const clearQrRecoveryPass = () => {
   qs("#qrRecoveryResult").hidden = true;
   qs("#qrRecoveryCode").replaceChildren();
   qs("#qrRecoveryMemberName").textContent = "";
+  qs("#qrRecoveryDownloadMessage").textContent = "";
+  qs("#qrRecoveryDownloadMessage").hidden = true;
+  qs("#qrRecoveryDownloadMessage").className = "form-message";
   qs("#qrRecoveryMessage").textContent = "";
   qs("#qrRecoveryMessage").className = "form-message";
 };
@@ -518,7 +534,8 @@ qrRecoveryForm.addEventListener("submit", async event => {
       card.toDataURL("image/png"),
       organizationSlug,
       qs("#downloadRecoveredQr"),
-      qs("#printRecoveredQr")
+      qs("#printRecoveredQr"),
+      qs("#qrRecoveryDownloadMessage")
     );
     result.hidden = false;
     message.textContent = "Replacement issued. Your previous QR pass is no longer valid.";
@@ -1801,6 +1818,13 @@ async function loadAdminView(view) {
         qs("#eventFormMessage").textContent = "";
       };
       const openEventForm = eventRecord => {
+        if (eventRecord && ["Active", "Completed"].includes(getEventStatus(eventRecord))) {
+          const pageMessage = qs("#eventPageMessage");
+          pageMessage.textContent = "Active or completed events cannot be edited.";
+          pageMessage.className = "form-message error event-page-message";
+          pageMessage.hidden = false;
+          return;
+        }
         resetEventForm();
         if (eventRecord) {
           editingEventId = eventRecord.id;
@@ -1837,6 +1861,7 @@ async function loadAdminView(view) {
         if (!selectedEvent) return;
         const display = getEventDisplayData(selectedEvent);
         const status = getEventStatus(selectedEvent);
+        const canEditEvent = status !== "Active" && status !== "Completed";
         const statusClass = status.toLowerCase().replace(/[^a-z]+/g, "-");
         qs("#eventDetailsContent").innerHTML = `
           <span class="event-status-badge event-status-${statusClass}">${escapeHtml(status)}</span>
@@ -1855,7 +1880,7 @@ async function loadAdminView(view) {
             : `<div id="eventDetailsActionMessage" class="form-message" role="alert"></div>
               <p class="event-delete-warning">Deleting an event also permanently removes its attendance records.</p>
               <div class="event-detail-actions">
-                <button id="editEventButton" class="secondary-button" type="button">Edit event</button>
+                ${canEditEvent ? `<button id="editEventButton" class="secondary-button" type="button">Edit event</button>` : `<p class="member-readonly-note">Active or completed events cannot be edited.</p>`}
                 <button id="deleteEventButton" class="event-action-delete" type="button">Delete event</button>
               </div>`}`;
         eventDetailsDialog.showModal();
@@ -1913,6 +1938,12 @@ async function loadAdminView(view) {
         const wasEditing = Boolean(editingEventId);
         let eventSaved = false;
         try {
+          if (editingEventId) {
+            const eventBeingEdited = existingEvents.find(existingEvent => existingEvent.id === editingEventId);
+            if (!eventBeingEdited || ["Active", "Completed"].includes(getEventStatus(eventBeingEdited))) {
+              throw new Error("Active or completed events cannot be edited.");
+            }
+          }
           const eventDate = eventDateInput.value;
           const eventStartAt = manilaDateTimeToIso(`${eventDate}T${eventStartInput.value}`);
           const eventEndAt = manilaDateTimeToIso(`${eventDate}T${eventEndInput.value}`);
