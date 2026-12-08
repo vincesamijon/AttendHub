@@ -475,7 +475,7 @@ qs("#attendanceForm").addEventListener("submit", async event => {
     <h3>${escapeHtml(member.full_name)}</h3>
     <p><strong>Student ID:</strong> ${escapeHtml(member.student_id)} &nbsp; <strong>Organization:</strong> ${escapeHtml(organizations[org]?.name || member.organization_name)}</p>
     <p><strong>Attendance records:</strong> ${records.length}</p>
-    ${records.length ? `<table class="history-table"><thead><tr><th>Event</th><th>Date</th><th>Session</th><th>Recorded</th><th>Status</th></tr></thead><tbody>${records.map(row => `<tr><td>${escapeHtml(row.event_name)}</td><td>${escapeHtml(row.event_date)}</td><td>${escapeHtml(row.attendance_type === "exit" ? "Exit" : "Entrance")}</td><td>${escapeHtml(row.attendance_timestamp)}</td><td>${escapeHtml(row.status)}</td></tr>`).join("")}</tbody></table>` : "<p>No attendance records yet.</p>"}`;
+    ${records.length ? `<table class="history-table"><thead><tr><th>Event</th><th>Date</th><th>Session</th><th>Status</th></tr></thead><tbody>${records.map(row => `<tr><td>${escapeHtml(row.event_name)}</td><td data-label="Date">${escapeHtml(row.event_date)}</td><td data-label="Session">${escapeHtml(row.attendance_type === "exit" ? "Exit" : "Entrance")}</td><td data-label="Status">${escapeHtml(row.status)}</td></tr>`).join("")}</tbody></table>` : "<p>No attendance records yet.</p>"}`;
 });
 
 const qrRecoveryForm = qs("#qrRecoveryForm");
