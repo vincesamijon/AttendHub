@@ -107,8 +107,20 @@ function updateScholarshipOther() {
 }
 
 qsa("[data-scroll]").forEach(button => button.addEventListener("click", () => scrollToId(button.dataset.scroll)));
+const scholarAttendanceNoticeModal = qs("#scholarAttendanceNoticeModal");
+let scholarNoticeReturnFocus = null;
+function closeScholarAttendanceNotice() {
+  scholarAttendanceNoticeModal.hidden = true;
+  if (scholarNoticeReturnFocus) scholarNoticeReturnFocus.focus();
+}
 qsa("[data-action='register']").forEach(button => button.addEventListener("click", () => {
   setOrganization(button.dataset.org);
+  if (button.dataset.org === "scholar-circle") {
+    scholarNoticeReturnFocus = button;
+    scholarAttendanceNoticeModal.hidden = false;
+    qs("#closeScholarAttendanceNotice").focus();
+    return;
+  }
   scrollToId("register");
 }));
 
@@ -122,6 +134,10 @@ qsa(".nav-links a").forEach(link => link.addEventListener("click", () => {
   qs(".nav-links").classList.remove("open");
 }));
 qs("#organizationSelect").addEventListener("change", event => setOrganization(event.target.value));
+qs("#closeScholarAttendanceNotice").addEventListener("click", closeScholarAttendanceNotice);
+scholarAttendanceNoticeModal.addEventListener("click", event => {
+  if (event.target === scholarAttendanceNoticeModal) closeScholarAttendanceNotice();
+});
 qs("#scholarshipType").addEventListener("change", updateScholarshipOther);
 const registrationForm = qs("#registrationForm");
 const schoolEmailInput = qs("#schoolEmail");
@@ -688,7 +704,10 @@ document.addEventListener("click", event => {
   }
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") setAdminMenuOpen(false);
+  if (event.key === "Escape") {
+    setAdminMenuOpen(false);
+    if (!scholarAttendanceNoticeModal.hidden) closeScholarAttendanceNotice();
+  }
 });
 
 async function supabaseQuery(table, options = {}) {
