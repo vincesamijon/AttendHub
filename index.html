@@ -68,7 +68,7 @@
       </div>
     </section>
 
-    <section id="register" class="section form-section">
+    <section id="register" class="section form-section" hidden>
       <div class="form-layout">
         <aside class="form-intro">
           <p class="eyebrow dark">Membership registration</p>
@@ -76,15 +76,14 @@
           <p>Complete the fields below. You will receive a permanent QR pass after your registration is confirmed.</p>
           <div class="selected-org">
             <span>Registering with</span>
-            <strong id="selectedOrgName">Scholars' Circle</strong>
+            <strong id="selectedOrgName">Confickers</strong>
           </div>
         </aside>
         <form id="registrationForm" class="registration-form">
-          <input type="hidden" name="organization" value="scholar-circle">
+          <input type="hidden" name="organization" value="confickers">
           <div class="field-group">
             <label for="organizationSelect">Organization</label>
             <select id="organizationSelect" name="organizationSelect">
-              <option value="scholar-circle">Scholars' Circle</option>
               <option value="confickers">Confickers</option>
             </select>
           </div>
@@ -130,7 +129,6 @@
           <div class="field-group">
             <label for="qrRecoveryOrganization">Organization</label>
             <select id="qrRecoveryOrganization" required>
-              <option value="scholar-circle">Scholars' Circle</option>
               <option value="confickers">Confickers</option>
             </select>
           </div>
@@ -162,7 +160,7 @@
           <p>Enter the Student ID or BISU school email registered with this organization to view the matching attendance records. No verification code is needed.</p>
         </div>
         <form id="attendanceForm" class="compact-form">
-          <div class="field-group"><label for="trackOrg">Organization</label><select id="trackOrg" required><option value="scholar-circle">Scholars' Circle</option><option value="confickers">Confickers</option></select></div>
+          <div class="field-group"><label for="trackOrg">Organization</label><select id="trackOrg" required><option value="confickers">Confickers</option></select></div>
           <div class="field-group"><label for="trackIdentifier">Student ID or BISU school email</label><input id="trackIdentifier" type="text" required maxlength="180" autocomplete="username" placeholder="Student ID or name@bisu.edu.ph"></div>
           <button class="primary-button full" type="submit">View attendance records</button>
         </form>

@@ -114,13 +114,14 @@ function closeScholarAttendanceNotice() {
   if (scholarNoticeReturnFocus) scholarNoticeReturnFocus.focus();
 }
 qsa("[data-action='register']").forEach(button => button.addEventListener("click", () => {
-  setOrganization(button.dataset.org);
   if (button.dataset.org === "scholar-circle") {
     scholarNoticeReturnFocus = button;
     scholarAttendanceNoticeModal.hidden = false;
     qs("#closeScholarAttendanceNotice").focus();
     return;
   }
+  setOrganization(button.dataset.org);
+  qs("#register").hidden = false;
   scrollToId("register");
 }));
 
@@ -129,6 +130,7 @@ qs(".menu-toggle").addEventListener("click", event => {
   event.currentTarget.setAttribute("aria-expanded", String(open));
 });
 qsa(".nav-links a").forEach(link => link.addEventListener("click", () => {
+  if (link.hash === "#register") qs("#register").hidden = false;
   qsa(".nav-links a").forEach(item => item.classList.remove("active"));
   link.classList.add("active");
   qs(".nav-links").classList.remove("open");
@@ -2411,7 +2413,7 @@ supabase?.auth.getSession().then(async ({ data }) => {
   await prepareAdminLogin();
 });
 
-setOrganization("scholar-circle");
+setOrganization("confickers");
 window.addEventListener("load", () => {
   renderTurnstile();
   const status = configurationStatus();
